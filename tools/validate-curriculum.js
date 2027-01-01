@@ -12,7 +12,7 @@
 const path = require('path');
 const fs = require('fs');
 
-const FILES = ['curriculum/nodes-math.js', 'curriculum/nodes-english.js'];
+const FILES = ['curriculum/nodes-english.js'];
 
 const errors = [];
 const warnings = [];

@@ -4,8 +4,9 @@
  * See curriculum/PROFICIENCIES.md — that document is the source of authority,
  * this file is the same list as data. Change the document first.
  *
- * Same conventions as nodes-math.js: `rung` is implicit in array order, `prereq`
- * holds only incoming edges, and `provenance` is authoring metadata that NO UI
+ * Ladder position (`rung`) is implicit in array order, so never add a `rung`
+ * field by hand. `prereq` holds only incoming edges; the reverse index is
+ * computed. `provenance` is authoring metadata that NO UI
  * CODE MAY READ.
  *
  * Structure follows the Simple View of Reading (RC = D x LC, multiplicative).

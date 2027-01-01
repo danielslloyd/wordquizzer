@@ -3,8 +3,8 @@
  *
  * Storage is two blobs rather than one key per node:
  *
- *   nq.profile.v1        {v, active, learners:{id:{...}}}
- *   nq.progress.v1.<id>  {v, updatedAt, nodes:{...}, sessions:[...], badges:{...}}
+ *   wq.profile.v1        {v, active, learners:{id:{...}}}
+ *   wq.progress.v1.<id>  {v, updatedAt, nodes:{...}, sessions:[...], badges:{...}}
  *
  * ~15 KB per learner against a 5 MB quota, and one parse at boot instead of two
  * hundred getItem calls. Writes are debounced, because recording a result on
@@ -263,51 +263,38 @@
         save();
     }
 
-    // ---- legacy migration -------------------------------------------------
+    // ---- progress made in Numberquizzer ------------------------------------
     /*
-     * Copies, never moves. The times-tables grid reads ttFact_* live, so the old
-     * keys stay exactly where they are.
+     * The English ladders used to live in Numberquizzer. When both apps are
+     * served from one site they share localStorage, so the first visit here
+     * copies the English part of that record across. It copies, never moves:
+     * the "nq.*" keys belong to the other app.
      *
-     * Imported mastery is capped at level 2. Practice history is evidence that a
-     * learner has done the work, not that they were assessed on it — letting a
-     * long ttFact_ tally grant instant "mastered" would poison the model on the
-     * first boot and there would be no way to tell it had happened.
+     * On a different site there is nothing to find. A Numberquizzer backup file
+     * restores here too, because node ids did not change.
      */
-    function prMigrateLegacy() {
+    function prAdoptNumberquizzer() {
         ensure();
-        if (stGet('migrated.v1')) return false;
+        if (stGet('adopted.nq')) return false;
+        stSet('adopted.nq', '1');
 
-        let facts = 0;
-        (typeof stRawKeys === 'function' ? stRawKeys('ttFact_') : []).forEach((k) => {
-            const v = parseInt(stRawGet(k, '0'), 10);
-            if (v > 0) facts += v;
+        const read = (key) => {
+            try { return JSON.parse(stRawGet(key, 'null')); } catch (e) { return null; }
+        };
+        const theirs = read('nq.profile.v1');
+        const old = read('nq.progress.v1.' + ((theirs && theirs.active) || 'l1'));
+        let copied = 0;
+        Object.keys((old && old.nodes) || {}).forEach((id) => {
+            if (!CUR.get(id) || progress.nodes[id]) return;
+            progress.nodes[id] = old.nodes[id];
+            copied++;
         });
 
-        if (facts > 0) {
-            const id = 'mult.facts';
-            const rec = progress.nodes[id] || (progress.nodes[id] = blankNode());
-            rec.n = Math.max(rec.n, facts);
-            rec.sn = Math.max(rec.sn || 0, facts);
-            rec.c = Math.max(rec.c, facts);
-            rec.m = Math.min(rec.m || 0.6, 0.6);
-            rec.lvl = Math.max(rec.lvl, 2);
-            rec.box = Math.max(rec.box, 1);
-            rec.due = Date.now();
-            rec.days = rec.days.length ? rec.days : [dayStamp(Date.now())];
-        }
+        const voice = read('nq.voice.v1');
+        if (voice && !stJSON('voice.v1', null)) stSetJSON('voice.v1', voice);
 
-        // Euclid's Book I does not map onto an elementary geometry ladder, so
-        // these are recorded as badges rather than forced onto a node.
-        (typeof stRawKeys === 'function' ? stRawKeys('gpDone_') : []).forEach((k) => {
-            progress.badges[k.replace('gpDone_', 'proved.')] = Date.now();
-        });
-        (typeof stRawKeys === 'function' ? stRawKeys('gpBuilt_') : []).forEach((k) => {
-            progress.badges[k.replace('gpBuilt_', 'built.')] = Date.now();
-        });
-
-        stSet('migrated.v1', '1');
-        save();
-        return true;
+        if (copied) save();
+        return copied > 0;
     }
 
     // ---- backup ----------------------------------------------------------
@@ -320,7 +307,7 @@
 
     function prImport(json) {
         const data = typeof json === 'string' ? JSON.parse(json) : json;
-        if (!data || !data.progress || !data.progress.nodes) throw new Error('not a Numberquizzer backup');
+        if (!data || !data.progress || !data.progress.nodes) throw new Error('not a Wordquizzer backup');
         // Drop anything the old writer still had queued: it describes the
         // progress we are about to replace, and flushing it later would undo
         // the restore.
@@ -350,7 +337,7 @@
     window.prNextUp = prNextUp;
     window.prStrandProgress = prStrandProgress;
     window.prSession = prSession;
-    window.prMigrateLegacy = prMigrateLegacy;
+    window.prAdoptNumberquizzer = prAdoptNumberquizzer;
     window.prExport = prExport;
     window.prImport = prImport;
     window.prReset = prReset;
@@ -364,5 +351,5 @@
     };
 
     ensure();
-    prMigrateLegacy();
+    prAdoptNumberquizzer();
 })();

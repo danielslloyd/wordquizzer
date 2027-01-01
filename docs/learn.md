@@ -1,13 +1,12 @@
 # The Learn engine
 
-Curriculum, assessment, and the learner model. The eighteen bespoke activity
+Curriculum, assessment, and the learner model. The practice
 modes (`docs/modes.md`) are the *practice* half; this is the *assessment* half.
 
 ## The shape of it
 
 ```
 curriculum/PROFICIENCIES.md   the curated list, and why each thing is on it
-curriculum/nodes-math.js      113 nodes, 79 tier-1
 curriculum/nodes-english.js    88 nodes, 63 tier-1
 curriculum.js                 registry, seeded RNG, lazy pack loader (CUR)
 gen/manifest.js               GENERATED — which nodes are buildable
@@ -40,8 +39,8 @@ have to grind rungs 1 to 8 to prove it.
 **Generators never call `Math.random()`.** They take a seeded `rng` and use it
 for everything. Determinism is what makes an item reproducible, printable with a
 matching answer key, and testable. The smoke test replaces `Math.random` with a
-throw, so breaking this fails loudly. (The older activity modes predate the rule
-and keep `Math.random()`; new code does not.)
+throw, so breaking this fails loudly. (The practice
+modes predate the rule and keep `Math.random()`; new code does not.)
 
 **Every item's own answer must grade correct through its own declared grader.**
 `tools/smoke-generators.js` asserts this across every node on every run. Showing
@@ -59,8 +58,9 @@ shared constructors in `item-gen-helpers.js` append the answer automatically, so
 pass a `sig` that names the *kind* of item and let them finish it. If two items
 differ in a way a learner would notice, that difference belongs in the sig.
 
-**Never delete legacy localStorage keys.** The times-tables grid reads `ttFact_*`
-live. Migration copies, it does not move.
+**Never write or delete an `nq.*` localStorage key.** They belong to
+Numberquizzer, which may share the site. Its English progress is copied on the
+first visit, never moved.
 
 ## Mastery
 
@@ -92,8 +92,8 @@ and a box number is something a parent can be told.
 Two blobs per learner, not one key per node.
 
 ```
-nq.profile.v1        {v, active, learners:{id:{...}}}
-nq.progress.v1.<id>  {v, updatedAt, nodes:{...}, sessions:[...], badges:{...}}
+wq.profile.v1        {v, active, learners:{id:{...}}}
+wq.progress.v1.<id>  {v, updatedAt, nodes:{...}, sessions:[...], badges:{...}}
 ```
 
 Writes are debounced (500 ms, plus `visibilitychange` and `beforeunload`).
@@ -237,7 +237,7 @@ The arithmetic is right; only a child can show the feature works.
 
 1. Add it to `curriculum/PROFICIENCIES.md` first — that document is the source of
    authority and the validator checks the data against it.
-2. Add the node to `curriculum/nodes-math.js` or `nodes-english.js`. **Do not add
+2. Add the node to `curriculum/nodes-english.js`. **Do not add
    a `rung` field**: position is array order, so the two cannot drift.
 3. Write the generator in `gen/gen-<pack>.js`.
 4. `node tools/smoke-generators.js` — this also regenerates `gen/manifest.js`,
@@ -281,7 +281,7 @@ as a separate node is the most common way lists like this bloat.
 | Command | What it does |
 |---|---|
 | `node tools/validate-curriculum.js` | Graph integrity, tier-1 closure, doc/data agreement, no `provenance` in UI code |
-| `node tools/smoke-generators.js` | Draws 10,000+ items, grades each against its own grader, checks passage integrity, reports item variety, regenerates `gen/manifest.js` |
+| `node tools/smoke-generators.js` | Draws thousands of items, grades each against its own grader, checks passage integrity, reports item variety, regenerates `gen/manifest.js` |
 | `node tools/smoke-audio.js` | Synthesises vowels and checks audio.js finds their formants; prints the resolution limit |
 | `NODE_PATH=/opt/node22/lib/node_modules node tools/smoke-browser.js` | Full in-browser run; needs `python3 -m http.server 8765` first |
 
@@ -293,8 +293,6 @@ The generator smoke test proves an item grades its own answer. It cannot tell yo
 the question is *wrong*. Every one of these came from printing items and reading
 them, and all of them passed every assertion at the time:
 
-- A multiple-choice item with three correct options — "which shape has four
-  straight sides", offering rhombus, square and trapezium.
 - Distractors borrowed from other entries, so one of them was also part of the
   word being asked about.
 - Foils differing in spelling but not in sound, so "same vowel sound as *soon*"
@@ -302,8 +300,6 @@ them, and all of them passed every assertion at the time:
 - A phonics item asking for the first sound of "ship" and expecting **s**.
 - A blending item presenting "m … u … c … h", splitting the digraph in a node
   whose whole subject is that letters and sounds differ.
-- A picture showing ten dots whatever the answer was.
-- An explanation naming the wrong misreading on a node about precedence.
 
 So: after touching a pack, print a sample and read it. Then, when you find
 something, add the check — most of the guards in `smoke-generators.js` exist
@@ -315,8 +311,7 @@ nothing until it was strengthened.
 
 `smoke-generators.js` reports how many distinct items each generator can produce
 and lists anything under 20. It is informational, not a failure: some spaces are
-legitimately small — there are four numbers to subitise and five introductory
-denominators — and the runner tolerates a short space by allowing repeats once it
+legitimately small, and the runner tolerates a short space by allowing repeats once it
 is exhausted.
 
 Treat anything well under a session's length as needing more content, and check
@@ -340,7 +335,7 @@ Stated plainly rather than papered over:
 - **`uknc` provenance is unfilled.** The UK National Curriculum (OGL v3, freely
   reusable) is the intended copyable skeleton, especially English Appendix 1 for
   the phonics and spelling sequence. Do not invent the references.
-- **Tier is now about priority, not availability.** All 201 nodes generate items,
+- **Tier is now about priority, not availability.** All 88 nodes generate items,
   so nothing shows as *not built yet* today. Tier still governs what a new
   proficiency must clear to be treated as load-bearing, and the tier-1 closure
   rule still applies — but the ladder's greyed-out state is currently unused.

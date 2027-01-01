@@ -7,10 +7,10 @@
  *
  * Two things it does that the ad-hoc accessors did not:
  *
- *  - Namespaces under "nq." so new keys cannot collide with the legacy flat ones.
- *    LEGACY KEYS ARE NOT NAMESPACED AND MUST NOT BE. Reach them with stRawGet /
- *    stRawSet. The times-tables grid reads ttFact_* live, so renaming or deleting
- *    those would silently break it.
+ *  - Namespaces under "wq." so new keys cannot collide with the legacy flat ones.
+ *    Wordquizzer was split out of Numberquizzer and can share a site (and so a
+ *    localStorage) with it, whose keys are "nq.*". Read those only through
+ *    stRawGet, and never write or delete them: they belong to the other app.
  *  - Survives a full quota. Safari in private browsing throws on every write, and
  *    a thrown QuotaExceededError inside an answer handler would lose the answer.
  *    Writes fall back to an in-memory map so the session keeps working; only
@@ -19,7 +19,7 @@
 (function () {
     'use strict';
 
-    const NS = 'nq.';
+    const NS = 'wq.';
     const mem = {};          // fallback store when localStorage is unavailable
     let persistent = true;
 

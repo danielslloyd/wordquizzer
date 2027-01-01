@@ -1,10 +1,10 @@
 /*
  * The Learn browser.  Prefix: lb
  *
- * Three screens: subjects and their strands, one strand's ladder, and a node.
+ * Three screens: the strands, one strand's ladder, and a node.
  *
  * There are no grade levels anywhere in here, and that is the point. A learner
- * who is years ahead in fractions and behind in decoding has two positions, not
+ * who is years ahead in vocabulary and behind in decoding has two positions, not
  * one, and bucketing by grade would force a single wrong answer to "where are
  * you". Position is per-strand: a strand plus a rung.
  *
@@ -13,7 +13,7 @@
  * never locks anything, because a learner who is ready for rung 9 should not
  * have to grind rungs 1 through 8 to prove it.
  *
- * Routing is by hash — #/frac, #/frac/frac.numberline — so back and forward
+ * Routing is by hash — #/phon, #/phon/phon.cvc — so back and forward
  * work and a rung can be linked to directly. No other mode needs to know.
  */
 (function () {
@@ -35,9 +35,6 @@
 
     // ---- screens ---------------------------------------------------------
     function lbRenderStrands() {
-        const groups = { math: [], english: [] };
-        CUR.strands().forEach((s) => { (groups[s.subject] || groups.math).push(s); });
-
         const due = prDue().filter((id) => CUR.isBuilt(id));
         const next = prNextUp(4);
 
@@ -52,8 +49,8 @@
             html += '<div class="lb-next"><div class="lb-next-title">Maybe next</div><div class="lb-next-row">'
                 + next.map((n) => {
                     const node = CUR.get(n.id);
-                    // Name the strand: "Hundreds, tens and ones" does not tell a
-                    // parent it is place value, and the chips come from all over.
+                    // Name the strand: "Silent e makes the vowel say its name" does
+                    // not tell a parent it is phonics, and the chips come from all over.
                     const where = node.strandLabel || node.strand;
                     return `<button class="lb-chip" data-node="${esc(n.id)}" title="${esc(where)}">`
                         + `${esc(node.label)}<span class="lb-chip-where">${esc(where)}</span>`
@@ -62,28 +59,25 @@
                 }).join('') + '</div></div>';
         }
 
-        [['math', 'Maths'], ['english', 'English']].forEach(([key, label]) => {
-            if (!groups[key].length) return;
-            html += `<h2 class="lb-subject">${label}</h2><div class="lb-grid">`;
-            html += groups[key].map((s) => {
-                const p = prStrandProgress(s.strand);
-                const pct = p.built ? Math.round((p.proficient / p.built) * 100) : 0;
-                // Say both numbers. "0 of 3 ready" alone reads as though the
-                // strand only contains three things, when it may hold fifteen
-                // with the rest still on the backlog.
-                const more = s.count - p.built;
-                const sub = p.built
-                    ? `${p.proficient} of ${p.built} ready`
-                        + (more > 0 ? ` &middot; ${more} more to come` : '')
-                    : `${s.count} steps &middot; not built yet`;
-                return `<button class="lb-card${p.built ? '' : ' lb-card-empty'}" data-strand="${esc(s.strand)}">`
-                    + `<span class="lb-card-title">${esc(s.label)}</span>`
-                    + `<span class="lb-card-sub">${sub}</span>`
-                    + `<span class="lb-bar"><span class="lb-bar-fill" style="width:${pct}%"></span></span>`
-                    + '</button>';
-            }).join('');
-            html += '</div>';
-        });
+        html += '<div class="lb-grid">';
+        html += CUR.strands().map((s) => {
+            const p = prStrandProgress(s.strand);
+            const pct = p.built ? Math.round((p.proficient / p.built) * 100) : 0;
+            // Say both numbers. "0 of 3 ready" alone reads as though the
+            // strand only contains three things, when it may hold fifteen
+            // with the rest still on the backlog.
+            const more = s.count - p.built;
+            const sub = p.built
+                ? `${p.proficient} of ${p.built} ready`
+                    + (more > 0 ? ` &middot; ${more} more to come` : '')
+                : `${s.count} steps &middot; not built yet`;
+            return `<button class="lb-card${p.built ? '' : ' lb-card-empty'}" data-strand="${esc(s.strand)}">`
+                + `<span class="lb-card-title">${esc(s.label)}</span>`
+                + `<span class="lb-card-sub">${sub}</span>`
+                + `<span class="lb-bar"><span class="lb-bar-fill" style="width:${pct}%"></span></span>`
+                + '</button>';
+        }).join('');
+        html += '</div>';
 
         $('lb-strands-body').innerHTML = html;
     }
@@ -248,7 +242,7 @@
         const a = document.createElement('a');
         const day = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = 'numberquizzer-progress-' + day + '.json';
+        a.download = 'wordquizzer-progress-' + day + '.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -355,37 +349,29 @@
     /* ====================================================================
      * SECTION BAR
      *
-     * Twenty-three activities do not fit on one row, least of all on a phone. A
-     * second level above the tab bar groups them, and the tab bar itself is
+     * A second level above the tab bar separates the ladders from the practice
+     * modes, and the tab bar itself is
      * filtered rather than rebuilt — so the contract the two plug-ins rely on
      * (append a .tab-btn to #tab-bar and it works) is completely untouched.
      *
-     * Anything not listed falls into Tools, which means a future plug-in that
+     * Anything not listed falls into Practice, which means a future plug-in that
      * injects a tab still appears somewhere sensible without having to know this
      * file exists.
      * ==================================================================== */
     const SECTIONS = [
         ['learn', 'Learn'],
-        ['maths', 'Maths'],
-        ['english', 'English'],
-        ['tools', 'Tools'],
+        ['practice', 'Practice'],
     ];
 
     const ACTIVITY_SECTION = {
         learn: 'learn',
-        flashcards: 'maths', 'make-ten': 'maths', 'ten-frame': 'maths', 'times-grid': 'maths',
-        fractions: 'maths', money: 'maths', visualizer: 'maths', 'place-value': 'maths',
-        worksheets: 'maths',
-        'geo-proofs': 'maths', polygons: 'maths', patterns: 'maths', clocks: 'maths',
-        decimals: 'maths', mazes: 'maths', turret: 'maths', operations: 'maths',
-        sorting: 'english', 'la-vocab': 'english', 'la-cap': 'english', 'la-punct': 'english',
-        'la-subj': 'english', 'la-diag': 'english', sounds: 'english',
-        ciphers: 'tools', sudoku: 'tools',
+        sorting: 'practice', 'la-vocab': 'practice', 'la-cap': 'practice', 'la-punct': 'practice',
+        'la-subj': 'practice', 'la-diag': 'practice', sounds: 'practice',
     };
 
-    function sectionOf(tab) { return ACTIVITY_SECTION[tab] || 'tools'; }
+    function sectionOf(tab) { return ACTIVITY_SECTION[tab] || 'practice'; }
 
-    let activeSection = 'maths';
+    let activeSection = 'learn';
 
     function injectSectionBar() {
         const tabBar = document.getElementById('tab-bar');
@@ -541,9 +527,9 @@
         SCREENS.forEach((n) => { SCREEN_TAB[n] = 'learn'; });
         TAB_ENTRY.learn = () => { lbRoute(); };
         wire();
-        // Open on Maths — the activity everyone arrives for. Learn is one tap
-        // away in the section row above.
-        lbApplySection('maths', { enter: true });
+        // Open on Learn: the ladders cover every strand, and each rung links to
+        // the practice modes that go with it.
+        lbApplySection('learn', { enter: true });
     }
 
     window.lbApplySection = lbApplySection;

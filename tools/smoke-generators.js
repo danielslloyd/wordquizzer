@@ -33,7 +33,7 @@ global.frRenderPie = (n, d) => `<svg data-pie="${n}/${d}"></svg>`;
 require(path.join(__dirname, '..', 'item-draw.js'));
 
 const nodes = [];
-['curriculum/nodes-math.js', 'curriculum/nodes-english.js'].forEach((rel) => {
+['curriculum/nodes-english.js'].forEach((rel) => {
     const abs = path.join(__dirname, '..', rel);
     if (fs.existsSync(abs)) require(abs).forEach((n) => nodes.push(n));
 });
@@ -192,72 +192,6 @@ mcPositions.forEach((positions, nodeId) => {
     }
 });
 
-// ---- pictures must agree with their answers -----------------------------------
-/*
- * The counting items place their dots by rejection sampling, which gives up after
- * a bounded number of tries. If it ever gave up early the picture would show
- * fewer dots than the stated answer — a child counting correctly would be marked
- * wrong, and nothing else in the suite would notice.
- */
-const DOT_NODES = ['count.oneToOne', 'count.subitize.small'];
-let dotsChecked = 0;
-DOT_NODES.forEach((nodeId) => {
-    const entry = generators.get(nodeId);
-    const node = byId.get(nodeId);
-    if (!entry || !node) return;
-    for (let i = 0; i < 200; i++) {
-        let item;
-        try { item = entry.fn(makeRng(90000 + i * 7919), node.params || {}); } catch (e) { continue; }
-        if (!item) continue;
-        const svg = (item.prompt || []).find((b) => b.t === 'svg' && b.draw === 'dots');
-        if (!svg) continue;
-        dotsChecked++;
-        // For multiple choice the answer is an index, so read the chosen label.
-        const stated = item.type === 'mc' ? Number(item.choices[Number(item.answer)]) : Number(item.answer);
-        const drawn = (svg.args.points || []).length;
-        if (drawn !== stated) {
-            failures.push(`${nodeId}: picture shows ${drawn} dots but the answer says ${stated}`);
-        }
-    }
-});
-
-// The ten-frame must be filled to the number being asked about, and the two-set
-// comparison must draw the counts its explanation claims — otherwise "which side
-// has more" can show the wrong side.
-const frameNode = generators.get('count.subitize.grouped');
-if (frameNode) {
-    const node = byId.get('count.subitize.grouped');
-    for (let i = 0; i < 200; i++) {
-        let item;
-        try { item = frameNode.fn(makeRng(70000 + i * 7919), node.params || {}); } catch (e) { continue; }
-        const frame = ((item || {}).prompt || []).find((b) => b.t === 'svg' && b.draw === 'ten-frame');
-        if (!frame) continue;
-        dotsChecked++;
-        if (Number(frame.args.filled) !== Number(item.answer)) {
-            failures.push(`count.subitize.grouped: frame filled to ${frame.args.filled} but the answer says ${item.answer}`);
-        }
-    }
-}
-
-const setsNode = generators.get('count.compare.sets');
-if (setsNode) {
-    const node = byId.get('count.compare.sets');
-    for (let i = 0; i < 200; i++) {
-        let item;
-        try { item = setsNode.fn(makeRng(60000 + i * 7919), node.params || {}); } catch (e) { continue; }
-        const svg = ((item || {}).prompt || []).find((b) => b.t === 'svg' && b.draw === 'two-sets');
-        const claim = /Blue has (\d+) and orange has (\d+)/.exec((item || {}).explain || '');
-        if (!svg || !claim) continue;
-        dotsChecked++;
-        if (svg.args.left.length !== Number(claim[1]) || svg.args.right.length !== Number(claim[2])) {
-            failures.push(`count.compare.sets: drew ${svg.args.left.length}/${svg.args.right.length}`
-                + ` but claims ${claim[1]}/${claim[2]} — the wrong side could look bigger`);
-        }
-    }
-}
-
-if (dotsChecked) console.log(`\nChecked ${dotsChecked} pictures against their answers.`);
-
 // ---- "which part of this word" items ------------------------------------------
 /*
  * When an item quotes a word and asks which PART of it does something, every
@@ -282,32 +216,6 @@ if (dotsChecked) console.log(`\nChecked ${dotsChecked} pictures against their an
         });
     }
 });
-
-// ---- one correct option only ---------------------------------------------------
-/*
- * "Which shape has four straight sides?" is broken if three of the four options
- * do. The grader cannot notice — it compares indices, so a semantically correct
- * alternative still grades wrong — which is exactly why this needs its own check.
- */
-const geomPack = fs.existsSync(path.join(genDir, 'gen-math-geom.js'))
-    ? require(path.join(genDir, 'gen-math-geom.js')) : null;
-if (geomPack && geomPack.__SHAPES_2D && generators.has('geom.name2d')) {
-    const sides = {};
-    geomPack.__SHAPES_2D.forEach((x) => { sides[x.n] = x.sides; });
-    const entry = generators.get('geom.name2d');
-    const node = byId.get('geom.name2d');
-    for (let i = 0; i < 200; i++) {
-        let item;
-        try { item = entry.fn(makeRng(40000 + i * 7919), node.params || {}); } catch (e) { continue; }
-        const m = /has (\d+) straight sides/.exec((item || {}).stem || '');
-        if (!m || !item.choices) continue;
-        const alsoRight = item.choices.filter((c, idx) =>
-            idx !== Number(item.answer) && sides[c] === Number(m[1]));
-        if (alsoRight.length) {
-            failures.push(`geom.name2d: "${item.stem}" also admits ${alsoRight.join(', ')}`);
-        }
-    }
-}
 
 // ---- phonics foils must not contain the target pattern -------------------------
 /*

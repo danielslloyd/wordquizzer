@@ -15,9 +15,6 @@
  *   EAGER   small, needed on every visit, or defines globals others read at load.
  *   LAZY    a whole feature behind one tab. Fetched on first click.
  *
- * The lazy half matters more than it looks. Before this, every visitor parsed
- * ~570 KB of JavaScript up front, of which geometry-proofs.js alone was 268 KB —
- * downloaded and parsed in full even by someone who only ever opened flash cards.
  * The tab buttons are created here immediately so the bar looks and behaves
  * exactly as before; only the implementation is deferred.
  */
@@ -25,8 +22,8 @@
     'use strict';
 
     // Bump on ANY change to a local .js or .css file. This is the only version
-    // number in the project — CLAUDE.md's per-file ?v=N rule is retired.
-    const ASSET_V = '107';
+    // number in the project.
+    const ASSET_V = '1';
     window.ASSET_V = ASSET_V;
 
     // Order matters: storage and the curriculum registry come first so the node
@@ -35,23 +32,19 @@
     const EAGER = [
         'storage.js',
         'curriculum.js',
-        'curriculum/nodes-math.js',
         'curriculum/nodes-english.js',
         'gen/manifest.js',      // which nodes are buildable, without fetching the packs
         // Small (~12 KB) and shared by five packs, so eager beats five lazy
         // fetches. Larger banks — reading passages especially — stay lazy.
         'content/words-phonics.js',
         'content/words-language.js',
-        'parser.js',
-        'physics.js',
-        'animator.js',
-        // The page's single SpeechRecognition. Must precede app.js, which claims
-        // it for the flash-card quiz, and item-runner.js, which claims it too.
+        // The page's single SpeechRecognition. Must precede
+        // item-runner.js, which claims it.
         'speech.js',
         'audio.js',
         'app.js',
         // Learn. These come after app.js because they read TAB_ENTRY, SCREEN_TAB
-        // and showScreen when they boot, and item-draw adapts app.js's renderers.
+        // and showScreen when they boot.
         'item-draw.js',
         'item-gen-helpers.js',
         'item-types.js',
@@ -74,40 +67,8 @@
             ],
         },
         {
-            file: 'geometry-proofs.js',
-            tabs: [['geo-proofs', 'Proofs']],
-        },
-        {
-            file: 'polygons.js',
-            tabs: [['polygons', 'Polygons']],
-        },
-        {
             file: 'sounds.js',
             tabs: [['sounds', 'Sounds']],
-        },
-        {
-            file: 'patterns.js',
-            tabs: [['patterns', 'Patterns']],
-        },
-        {
-            file: 'clocks.js',
-            tabs: [['clocks', 'Clocks']],
-        },
-        {
-            file: 'decimals.js',
-            tabs: [['decimals', 'Decimals']],
-        },
-        {
-            file: 'mazes.js',
-            tabs: [['mazes', 'Mazes']],
-        },
-        {
-            file: 'turret.js',
-            tabs: [['turret', 'Turret']],
-        },
-        {
-            file: 'operations.js',
-            tabs: [['operations', 'Operations']],
         },
     ];
 
