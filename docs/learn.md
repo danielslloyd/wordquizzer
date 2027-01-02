@@ -19,7 +19,7 @@ item-runner.js                the assessment screen
 speech.js                     the page's one SpeechRecognition (prefix sp)
 audio.js                      on-device vowel and sibilant analysis (prefix au)
 progress.js                   mastery and review scheduling
-library.js                    the ladder browser + section bar
+library.js                    the ladder browser + Learn tab
 storage.js                    shared localStorage helper
 ```
 

@@ -86,18 +86,17 @@ function check(name, ok, detail) {
         adopted.idiom === 9 && !adopted.maths && adopted.original === 2 && adopted.again === false,
         JSON.stringify(adopted));
 
-    // ---- tabs and sections ----------------------------------------------
+    // ---- tabs -------------------------------------------------------
     const tabs = await page.$$eval('#tab-bar .tab-btn', (els) => els.map((e) => e.dataset.tab));
     check('the tabs are exactly the English ones', JSON.stringify(tabs) === JSON.stringify(TABS), tabs.join(','));
-    check('two sections, opening on Learn', await page.evaluate(() =>
-        [...document.querySelectorAll('.section-btn')].map((e) => e.dataset.section).join() === 'learn,practice'
-        && document.querySelector('.screen.active').id === 'lb-strands-screen'
-        && document.getElementById('tab-bar').classList.contains('hidden')));
+    check('one tab row, every tab on show, opening on Learn', await page.evaluate(() =>
+        document.querySelector('.screen.active').id === 'lb-strands-screen'
+        && [...document.querySelectorAll('.tab-btn.active')].map((b) => b.dataset.tab).join() === 'learn'
+        && [...document.querySelectorAll('#tab-bar .tab-btn')].every((b) => b.offsetWidth > 0)
+        && document.getElementById('tab-bar').getBoundingClientRect().top === 0));
     const strandCards = await page.$$eval('[data-strand]', (els) => els.map((e) => e.dataset.strand));
     check('all 9 strands listed', strandCards.length === 9, 'got ' + strandCards.length);
 
-    await page.click('.section-btn[data-section="practice"]');
-    await page.waitForTimeout(100);
     for (const tab of TABS.slice(1)) {
         await page.click(`#tab-bar .tab-btn[data-tab="${tab}"]`);
         await page.waitForFunction((t) => {
@@ -139,8 +138,6 @@ function check(name, ok, detail) {
     check('sorting: three levels play through and keep a best time', sort.length === 0, sort.join(' | '));
 
     // ---- Sounds: the vowel sandbox --------------------------------------
-    await page.evaluate(() => lbApplySection('practice'));
-    await page.waitForTimeout(60);
     await page.click('#tab-bar .tab-btn[data-tab="sounds"]');
     await page.waitForFunction(() => !!window.__VS && !!document.getElementById('vs-plot'), { timeout: 15000 })
         .catch(() => {});
@@ -260,7 +257,7 @@ function check(name, ok, detail) {
         vsMic.wasOn && !vsMic.stillOn && vsMic.stops > 0, JSON.stringify(vsMic));
 
     // ---- an English node, end to end, on a multiple-choice type ---------
-    await page.evaluate(() => { lbApplySection('learn', { enter: true }); location.hash = '#/morph/morph.inferMeaning'; });
+    await page.evaluate(() => { TAB_ENTRY.learn(); location.hash = '#/morph/morph.inferMeaning'; });
     await page.waitForTimeout(250);
     await page.click('[data-act="check"]');
     await page.waitForFunction(() => document.querySelectorAll('.ir-choice').length > 0, { timeout: 10000 })
@@ -448,16 +445,14 @@ function check(name, ok, detail) {
             overflow.doc <= overflow.win + 1, JSON.stringify(overflow));
     }
 
-    // Both nav rows must wrap rather than push the page wide.
-    await page.evaluate(() => lbApplySection('practice'));
-    await page.waitForTimeout(150);
+    // The tab row must scroll inside itself rather than push the page wide.
     const navFit = await page.evaluate(() => ({
         doc: document.documentElement.scrollWidth,
         win: window.innerWidth,
-        sectionH: document.getElementById('section-bar').getBoundingClientRect().height,
+        rowH: document.getElementById('tab-bar').getBoundingClientRect().height,
     }));
-    check('375px: both nav rows wrap without widening the page',
-        navFit.doc <= navFit.win + 1 && navFit.sectionH > 0, JSON.stringify(navFit));
+    check('375px: the tab row fits without widening the page',
+        navFit.doc <= navFit.win + 1 && navFit.rowH > 0, JSON.stringify(navFit));
 
     await page.setViewportSize({ width: 1280, height: 900 });
 

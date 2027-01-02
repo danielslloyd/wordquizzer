@@ -61,8 +61,7 @@ tools/                         manually-run validators; never a build gate
 Every screen is a body-level `<div id="<name>-screen" class="screen">`.
 `showScreen(name)` moves `.active` to it. `TAB_ENTRY` says what a tab click
 does; `SCREEN_TAB` says which tab a screen highlights. `library.js` adds the
-Learn / Practice row above the tabs and decides which tabs it shows
-(`ACTIVITY_SECTION`).
+Learn tab, first in the one row of tabs.
 
 `TAB_ENTRY`, `SCREEN_TAB`, `showScreen()`, screens inserted before
 `#sprite-layer`, and `#tab-bar` accepting appended `.tab-btn` children are what
